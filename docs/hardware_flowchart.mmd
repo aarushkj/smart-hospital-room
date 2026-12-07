@@ -1,0 +1,46 @@
+flowchart TD
+  A([5 V USB power on]) --> B[ESP32 DevKit V1 boots<br/>onboard regulator gives 3.3 V]
+  B --> C[Init Serial 115200<br/>I2C: SDA GPIO 21, SCL GPIO 22<br/>Relay pins 25, 26, 27, 14 as OUTPUT, all OFF]
+  C --> D{I2C scan:<br/>MAX30102 at 0x57 and<br/>MLX90614 at 0x5A found?}
+  D -->|No| D1[Log sensor error<br/>check wiring / 3V3 jumper]
+  D1 --> D
+  D -->|Yes| E{WiFi connected?}
+  E -->|No| E1[Retry with backoff<br/>max 15 s, reboot after 30 fails]
+  E1 --> E
+  E -->|Yes| F{MQTT broker connected?}
+  F -->|No| E
+  F -->|Yes| G[Subscribe to control topics<br/>set Last Will: status offline]
+
+  G --> H{1 s timer elapsed?}
+  H -->|No| M
+  H -->|Yes| I[Set I2C clock to 100 kHz<br/>read MAX30102: red + IR LEDs]
+  I --> J{Finger on sensor?<br/>signal quality >= 50}
+  J -->|No| J1[Mark HR / SpO2 invalid]
+  J -->|Yes| J2[Compute heart rate + SpO2<br/>from ~4 s of PPG samples]
+  J1 --> K
+  J2 --> K[Set I2C clock to 50 kHz<br/>read MLX90614 object temperature]
+  K --> L[Pack JSON with ArduinoJson<br/>add RSSI + uptime<br/>publish vitals, QoS 1]
+  L --> M[mqttClient.loop<br/>check incoming commands]
+
+  M --> N{Control message?}
+  N -->|None| Z
+  N -->|light| R1[GPIO 25 LOW<br/>Relay CH1: light ON / OFF]
+  N -->|light_dim| R2[GPIO 26 PWM<br/>Relay CH2: dimmer 0-100%]
+  N -->|bed_up| R3[GPIO 27 LOW<br/>Relay CH3: bed motor UP]
+  N -->|bed_down| R4[GPIO 14 LOW<br/>Relay CH4: bed motor DOWN]
+  R1 --> Z
+  R2 --> Z
+  R3 --> Z
+  R4 --> Z
+  Z([Repeat main loop]) -.-> H
+
+  H -.->|WiFi or MQTT lost| E
+
+  classDef power fill:#1f4e79,stroke:#14324f,color:#fff
+  classDef sensor fill:#d6eaf8,stroke:#2e86c1,color:#1b2733
+  classDef relay fill:#fdebd0,stroke:#ca6f1e,color:#1b2733
+  classDef err fill:#c0392b,stroke:#922b21,color:#fff
+  class A,B power
+  class I,J2,K sensor
+  class R1,R2,R3,R4 relay
+  class D1,J1 err

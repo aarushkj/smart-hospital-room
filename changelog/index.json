@@ -1,0 +1,59 @@
+{
+  "entries": [
+    {
+      "n": 1,
+      "date": "2026-10-29 10:42",
+      "message": "Fix analysis items 1–4: relay console syntax, store write clobbering, single correct NEWS2, doctor drafts/e-sign, bed angle",
+      "before": "31f20d178adbd10bca0db6810fa424bc41da5e3d",
+      "after": "3b7045973cc569ea86b8e0e41081439a393e1f78",
+      "files": [
+        {
+          "status": "M",
+          "file": "app.js"
+        },
+        {
+          "status": "M",
+          "file": "dashboards/doctor-rounds/app.js"
+        },
+        {
+          "status": "M",
+          "file": "dashboards/patient-terminal/app.js"
+        },
+        {
+          "status": "M",
+          "file": "dashboards/relay-control/app.js"
+        },
+        {
+          "status": "M",
+          "file": "js/shared-store.js"
+        }
+      ]
+    },
+    {
+      "n": 2,
+      "date": "2026-10-29 10:44",
+      "message": "Add change-log & rollback tool (tools/changelog.js)",
+      "before": "3b7045973cc569ea86b8e0e41081439a393e1f78",
+      "after": "47bcf7d9f6bb8ae67408b5680f0f272faeb93450",
+      "files": [
+        {
+          "status": "A",
+          "file": "tools/changelog.js"
+        }
+      ]
+    },
+    {
+      "n": 3,
+      "date": "2026-10-29 10:47",
+      "message": "Write README: project overview, dashboards, running locally, firmware wiring/flashing, repo layout",
+      "before": "47bcf7d9f6bb8ae67408b5680f0f272faeb93450",
+      "after": "8f3ed78645a9757ae0043e0eddd63c320bc18318",
+      "files": [
+        {
+          "status": "M",
+          "file": "README.md"
+        }
+      ]
+    }
+  ]
+}

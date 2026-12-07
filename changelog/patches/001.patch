@@ -1,0 +1,528 @@
+diff --git a/app.js b/app.js
+index eca9846..9394d38 100644
+--- a/app.js
++++ b/app.js
+@@ -161,78 +161,8 @@ const state = {
+ };
+ 
+ // ─── NEWS2 Calculator ──────────────────────────────
+-function calculateNEWS2(vitals, consciousness, supplementalO2, spo2Scale = 1) {
+-    const scores = {};
+-
+-    // Respiratory Rate
+-    const rr = vitals.respRate;
+-    if (rr <= 8) scores.respRate = 3;
+-    else if (rr <= 11) scores.respRate = 1;
+-    else if (rr <= 20) scores.respRate = 0;
+-    else if (rr <= 24) scores.respRate = 2;
+-    else scores.respRate = 3;
+-
+-    // SpO2 Scale 1
+-    const spo2 = vitals.spo2;
+-    if (spo2Scale === 1) {
+-        if (spo2 <= 91) scores.spo2 = 3;
+-        else if (spo2 <= 93) scores.spo2 = 2;
+-        else if (spo2 <= 95) scores.spo2 = 1;
+-        else scores.spo2 = 0;
+-    } else {
+-        if (spo2 <= 83) scores.spo2 = 3;
+-        else if (spo2 <= 85) scores.spo2 = 2;
+-        else if (spo2 <= 87) scores.spo2 = 1;
+-        else if (spo2 <= 92 && !supplementalO2) scores.spo2 = 0;
+-        else if (spo2 <= 94 && supplementalO2) scores.spo2 = 1;
+-        else if (spo2 <= 96 && supplementalO2) scores.spo2 = 2;
+-        else if (spo2 >= 97 && supplementalO2) scores.spo2 = 3;
+-        else scores.spo2 = 0;
+-    }
+-
+-    // Supplemental O2
+-    scores.supplementalO2 = supplementalO2 ? 2 : 0;
+-
+-    // Systolic BP
+-    const sbp = vitals.systolicBp;
+-    if (sbp <= 90) scores.systolicBp = 3;
+-    else if (sbp <= 100) scores.systolicBp = 2;
+-    else if (sbp <= 110) scores.systolicBp = 1;
+-    else if (sbp <= 219) scores.systolicBp = 0;
+-    else scores.systolicBp = 3;
+-
+-    // Heart Rate
+-    const hr = vitals.hr;
+-    if (hr <= 40) scores.hr = 3;
+-    else if (hr <= 50) scores.hr = 1;
+-    else if (hr <= 90) scores.hr = 0;
+-    else if (hr <= 110) scores.hr = 1;
+-    else if (hr <= 130) scores.hr = 2;
+-    else scores.hr = 3;
+-
+-    // Temperature
+-    const temp = vitals.temp;
+-    if (temp <= 35.0) scores.temperature = 3;
+-    else if (temp <= 36.0) scores.temperature = 1;
+-    else if (temp <= 38.0) scores.temperature = 0;
+-    else if (temp <= 39.0) scores.temperature = 1;
+-    else scores.temperature = 2;
+-
+-    // Consciousness
+-    scores.consciousness = consciousness === 'A' ? 0 : 3;
+-
+-    // Aggregate
+-    const total = Object.values(scores).reduce((a, b) => a + b, 0);
+-    const singleParam3 = Object.values(scores).some(v => v === 3);
+-
+-    let riskLevel;
+-    if (total >= 7) riskLevel = 'high';
+-    else if (total >= 5) riskLevel = 'medium';
+-    else if (singleParam3) riskLevel = 'low-medium';
+-    else riskLevel = 'low';
+-
+-    return { total, scores, riskLevel, singleParam3 };
+-}
++// Shared implementation lives in js/shared-store.js (window.calculateNEWS2)
++const calculateNEWS2 = window.calculateNEWS2;
+ 
+ // ─── Risk Level Helpers ─────────────────────────────
+ function getRiskDescription(risk) {
+@@ -402,7 +332,7 @@ function renderAlertsBanner() {
+     listEl.innerHTML = highRisk.map(p => {
+         const hrStatus = p.news2.scores.hr >= 2 ? 'vital-danger' : p.news2.scores.hr >= 1 ? 'vital-warning' : '';
+         const spo2Status = p.news2.scores.spo2 >= 2 ? 'vital-danger' : p.news2.scores.spo2 >= 1 ? 'vital-warning' : '';
+-        const tempStatus = p.news2.scores.temperature >= 2 ? 'vital-danger' : p.news2.scores.temperature >= 1 ? 'vital-warning' : '';
++        const tempStatus = p.news2.scores.temp >= 2 ? 'vital-danger' : p.news2.scores.temp >= 1 ? 'vital-warning' : '';
+         const bpStatus = p.news2.scores.systolicBp >= 2 ? 'vital-danger' : p.news2.scores.systolicBp >= 1 ? 'vital-warning' : '';
+ 
+         return `
+@@ -433,7 +363,7 @@ function renderWardGrid() {
+     grid.innerHTML = filtered.map(p => {
+         const hrStatus = getVitalStatus('hr', p.news2.scores.hr);
+         const spo2Status = getVitalStatus('spo2', p.news2.scores.spo2);
+-        const tempStatus = getVitalStatus('temperature', p.news2.scores.temperature);
++        const tempStatus = getVitalStatus('temp', p.news2.scores.temp);
+         const riskClass = getRiskClass(p.news2.riskLevel);
+         const hasCall = state.nurseCalls.some(c => c.roomId === p.room && c.status === 'pending');
+ 
+@@ -566,7 +496,7 @@ function openPatientModal(patientId) {
+     const vitalCards = [
+         { label: 'Heart Rate', value: p.vitals.hr, unit: 'bpm', score: p.news2.scores.hr, key: 'hr' },
+         { label: 'SpO₂', value: `${p.vitals.spo2}`, unit: '%', score: p.news2.scores.spo2, key: 'spo2' },
+-        { label: 'Temperature', value: p.vitals.temp, unit: '°C', score: p.news2.scores.temperature, key: 'temp' },
++        { label: 'Temperature', value: p.vitals.temp, unit: '°C', score: p.news2.scores.temp, key: 'temp' },
+         { label: 'Resp Rate', value: p.vitals.respRate, unit: '/min', score: p.news2.scores.respRate, key: 'respRate' },
+         { label: 'Systolic BP', value: p.vitals.systolicBp, unit: 'mmHg', score: p.news2.scores.systolicBp, key: 'systolicBp' },
+         { label: 'Consciousness', value: p.consciousness === 'A' ? 'Alert' : 'CVPU', unit: '', score: p.news2.scores.consciousness, key: 'consciousness' },
+@@ -602,7 +532,7 @@ function openPatientModal(patientId) {
+                         <div class="m-vital-label">${v.label}</div>
+                         <div class="m-vital-value" style="color: ${v.score >= 3 ? 'var(--status-high)' : v.score >= 2 ? 'var(--status-medium)' : v.score >= 1 ? 'var(--status-low-medium)' : 'var(--text-primary)'}">${v.value}</div>
+                         <div class="m-vital-unit">${v.unit}</div>
+-                        <span class="m-vital-score score-${v.score}">Score: ${v.score}</span>
++                        <span class="m-vital-score score-${v.score ?? 0}">${v.score === undefined ? 'No reading' : `Score: ${v.score}`}</span>
+                     </div>
+                 `).join('')}
+             </div>
+diff --git a/dashboards/doctor-rounds/app.js b/dashboards/doctor-rounds/app.js
+index 002c51e..73aaa0b 100644
+--- a/dashboards/doctor-rounds/app.js
++++ b/dashboards/doctor-rounds/app.js
+@@ -93,9 +93,19 @@ let state = {
+     patients: window.SmartHospitalStore ? window.SmartHospitalStore.getPatients() : [...ROUNDS_PATIENTS],
+     activePatientId: 3, // Default to Room 103 (High risk)
+     isRecording: false,
+-    recognition: null
++    recognition: null,
++    drafts: {} // unsaved dictation per patient id; kept here so store re-renders don't wipe it
+ };
+ 
++function getDraft(p) {
++    if (state.drafts[p.id] === undefined) state.drafts[p.id] = p.dictation || '';
++    return state.drafts[p.id];
++}
++
++function setDraft(text) {
++    state.drafts[getActivePatient().id] = text;
++}
++
+ // ─── Sparkline SVG Helper ──────────────────────────────
+ function renderSparklineSVG(data, color = '#00b4d8', width = 140, height = 32) {
+     if (!data || data.length < 2) return '';
+@@ -188,7 +198,10 @@ function renderActivePatient() {
+     `;
+ 
+     // Dictation Textarea
+-    document.getElementById('dictation-textarea').value = p.dictation || '';
++    // Only assign when changed so a re-render mid-typing doesn't move the caret
++    const textarea = document.getElementById('dictation-textarea');
++    const draft = getDraft(p);
++    if (textarea.value !== draft) textarea.value = draft;
+ 
+     // E-sign Room Label
+     document.getElementById('esign-room').textContent = `${p.room}`;
+@@ -233,7 +246,12 @@ function selectPatient(patientId) {
+ 
+ function removeOrder(orderId) {
+     const p = getActivePatient();
+-    p.orders = p.orders.filter(o => o.id !== orderId);
++    if (window.SmartHospitalStore) {
++        window.SmartHospitalStore.removeDoctorOrder(p.room, orderId);
++        state.patients = window.SmartHospitalStore.getPatients();
++    } else {
++        p.orders = p.orders.filter(o => o.id !== orderId);
++    }
+     renderOrdersList();
+ }
+ 
+@@ -304,7 +322,7 @@ function setupSpeechRecognition() {
+ 
+             if (finalTranscript) {
+                 textarea.value += (textarea.value ? ' ' : '') + finalTranscript;
+-                getActivePatient().dictation = textarea.value;
++                setDraft(textarea.value);
+             }
+         };
+ 
+@@ -340,23 +358,31 @@ function setupSpeechRecognition() {
+         tag.addEventListener('click', () => {
+             const phrase = tag.dataset.phrase;
+             textarea.value += phrase;
+-            getActivePatient().dictation = textarea.value;
++            setDraft(textarea.value);
+         });
+     });
+ 
++    textarea.addEventListener('input', () => setDraft(textarea.value));
++
+     // Clear notes button
+     document.getElementById('btn-clear-dictation').addEventListener('click', () => {
+         textarea.value = '';
+-        getActivePatient().dictation = '';
++        setDraft('');
+     });
+ 
+     // Save notes button
+     document.getElementById('btn-save-note').addEventListener('click', () => {
+         const p = getActivePatient();
+-        p.dictation = textarea.value;
++        const text = textarea.value.trim();
++        if (!text) return;
+         if (window.SmartHospitalStore) {
+-            window.SmartHospitalStore.addDoctorDictation(p.room, 'Dr. Patel', textarea.value);
++            window.SmartHospitalStore.addDoctorDictation(p.room, 'Dr. Patel', text);
+             state.patients = window.SmartHospitalStore.getPatients();
++            // Saved into the record, so clear the draft (prevents e-sign re-saving it as a duplicate)
++            textarea.value = '';
++            setDraft('');
++        } else {
++            p.dictation = text;
+         }
+         alert('✓ Clinical notes saved and broadcasted to Nurse & Patient terminals for Room ' + p.room);
+     });
+@@ -382,12 +408,9 @@ function mockDictation() {
+         ' Lungs clear bilaterally. ',
+         ' Continue present medication regimen. '
+     ];
++    // Appends to the draft like real speech does; saving happens via Save / E-sign
+     textarea.value += mockPhrases[Math.floor(Math.random() * mockPhrases.length)];
+-    const p = getActivePatient();
+-    p.dictation = textarea.value;
+-    if (window.SmartHospitalStore) {
+-        window.SmartHospitalStore.addDoctorDictation(p.room, 'Dr. Patel', textarea.value);
+-    }
++    setDraft(textarea.value);
+ }
+ 
+ // ─── Digital Sign-Off (E-Sign) ───────────────────────────
+@@ -395,15 +418,21 @@ function mockDictation() {
+ function setupEsign() {
+     document.getElementById('btn-esign').addEventListener('click', () => {
+         const p = getActivePatient();
++        const textarea = document.getElementById('dictation-textarea');
++        const text = textarea.value.trim();
+         p.rounded = true;
+-        p.dictation = document.getElementById('dictation-textarea').value;
+ 
+         if (window.SmartHospitalStore) {
+-            if (p.dictation) {
+-                window.SmartHospitalStore.addDoctorDictation(p.room, 'Dr. Patel', p.dictation);
++            if (text) {
++                window.SmartHospitalStore.addDoctorDictation(p.room, 'Dr. Patel', text);
++                textarea.value = '';
++                setDraft('');
+             }
+-            window.SmartHospitalStore.togglePatientRounded(p.room);
++            // Explicit set, not toggle: signing must never un-round a patient
++            window.SmartHospitalStore.setPatientRounded(p.room, true);
+             state.patients = window.SmartHospitalStore.getPatients();
++        } else {
++            p.dictation = text;
+         }
+ 
+         // Check checklist items
+diff --git a/dashboards/patient-terminal/app.js b/dashboards/patient-terminal/app.js
+index 40e8a36..21e3f2a 100644
+--- a/dashboards/patient-terminal/app.js
++++ b/dashboards/patient-terminal/app.js
+@@ -230,7 +230,7 @@ document.addEventListener('DOMContentLoaded', () => {
+ 
+     btnBedUp.addEventListener('click', () => {
+         const patient = store.getPatient(currentRoom);
+-        let cur = (patient.roomControls || {}).bedIncline || 30;
++        const cur = (patient.roomControls || {}).bedIncline ?? 30;
+         if (cur < 60) {
+             const nextAngle = Math.min(60, cur + 5);
+             store.triggerRelayChannel(currentRoom, 3, true, 800);
+@@ -241,7 +241,7 @@ document.addEventListener('DOMContentLoaded', () => {
+ 
+     btnBedDown.addEventListener('click', () => {
+         const patient = store.getPatient(currentRoom);
+-        let cur = (patient.roomControls || {}).bedIncline || 30;
++        const cur = (patient.roomControls || {}).bedIncline ?? 30;
+         if (cur > 0) {
+             const nextAngle = Math.max(0, cur - 5);
+             store.triggerRelayChannel(currentRoom, 4, true, 800);
+diff --git a/dashboards/relay-control/app.js b/dashboards/relay-control/app.js
+index 4439db5..d377f74 100644
+--- a/dashboards/relay-control/app.js
++++ b/dashboards/relay-control/app.js
+@@ -742,6 +742,8 @@ document.addEventListener('DOMContentLoaded', () => {
+                 }, 1200);
+             }
+         }, 1200);
++    });
++
+     // ─── Nurse Call & Corridor Dome Lamp Actions (GPIO 32, 33, 4) ───
+     function triggerNurseCallAction() {
+         playNurseCallChime();
+diff --git a/js/shared-store.js b/js/shared-store.js
+index 9bda605..df03a5e 100644
+--- a/js/shared-store.js
++++ b/js/shared-store.js
+@@ -264,27 +264,33 @@
+     ];
+ 
+     // ─── NEWS2 Score Calculator Function ──────────────────────────
++    // Single source of truth for every dashboard (exported as window.calculateNEWS2).
++    // A missing/0/non-numeric reading (e.g. "no finger" on the sensor) is never
++    // replaced by a normal value: it is left unscored and listed in `missing`.
++    function isReading(v) {
++        return typeof v === 'number' && isFinite(v) && v > 0;
++    }
++
+     function calculateNEWS2(vitals, consciousness, supplementalO2, spo2Scale) {
+         const scores = {};
+-        const hr = vitals.hr || 75;
+-        const spo2 = vitals.spo2 || 98;
+-        const temp = vitals.temp || 36.8;
+-        const respRate = vitals.respRate || 16;
+-        const sbp = vitals.systolicBp || 120;
++        const missing = [];
++        const { hr, spo2, temp, respRate, systolicBp: sbp } = vitals || {};
+ 
+         // Resp Rate
+-        if (respRate <= 8) scores.respRate = 3;
++        if (!isReading(respRate)) missing.push('respRate');
++        else if (respRate <= 8) scores.respRate = 3;
+         else if (respRate <= 11) scores.respRate = 1;
+         else if (respRate <= 20) scores.respRate = 0;
+         else if (respRate <= 24) scores.respRate = 2;
+         else scores.respRate = 3;
+ 
+         // SpO2
+-        if (spo2Scale === 2) { // Hypercapnic
++        if (!isReading(spo2)) missing.push('spo2');
++        else if (spo2Scale === 2) { // Hypercapnic respiratory failure
+             if (spo2 <= 83) scores.spo2 = 3;
+             else if (spo2 <= 85) scores.spo2 = 2;
+             else if (spo2 <= 87) scores.spo2 = 1;
+-            else if (spo2 <= 92) scores.spo2 = 0;
++            else if (spo2 <= 92 || !supplementalO2) scores.spo2 = 0; // >=93 only scores when on oxygen
+             else if (spo2 <= 94) scores.spo2 = 1;
+             else if (spo2 <= 96) scores.spo2 = 2;
+             else scores.spo2 = 3;
+@@ -299,14 +305,16 @@
+         scores.supplementalO2 = supplementalO2 ? 2 : 0;
+ 
+         // Systolic BP
+-        if (sbp <= 90) scores.systolicBp = 3;
++        if (!isReading(sbp)) missing.push('systolicBp');
++        else if (sbp <= 90) scores.systolicBp = 3;
+         else if (sbp <= 100) scores.systolicBp = 2;
+         else if (sbp <= 110) scores.systolicBp = 1;
+         else if (sbp <= 219) scores.systolicBp = 0;
+         else scores.systolicBp = 3;
+ 
+         // Heart Rate
+-        if (hr <= 40) scores.hr = 3;
++        if (!isReading(hr)) missing.push('hr');
++        else if (hr <= 40) scores.hr = 3;
+         else if (hr <= 50) scores.hr = 1;
+         else if (hr <= 90) scores.hr = 0;
+         else if (hr <= 110) scores.hr = 1;
+@@ -314,7 +322,8 @@
+         else scores.hr = 3;
+ 
+         // Temperature
+-        if (temp <= 35.0) scores.temp = 3;
++        if (!isReading(temp)) missing.push('temp');
++        else if (temp <= 35.0) scores.temp = 3;
+         else if (temp <= 36.0) scores.temp = 1;
+         else if (temp <= 38.0) scores.temp = 0;
+         else if (temp <= 39.0) scores.temp = 1;
+@@ -331,9 +340,11 @@
+         else if (total >= 5) riskLevel = 'medium';
+         else if (hasSingle3) riskLevel = 'low-medium';
+ 
+-        return { total, riskLevel, scores, hasSingle3 };
++        return { total, riskLevel, scores, hasSingle3, missing, complete: missing.length === 0 };
+     }
+ 
++    window.calculateNEWS2 = calculateNEWS2;
++
+     // ─── Store Initialization ──────────────────────────────
+     class SmartHospitalStore {
+         constructor() {
+@@ -563,6 +574,13 @@
+         // Nurse Calls Management
+         addNurseCall(roomId, type = 'clinical', message = 'Nurse call requested') {
+             const state = this._getState();
++            const call = this._pushNurseCall(state, roomId, type, message);
++            this._saveState(state, 'NURSE_CALL_CREATED', { call });
++            return call;
++        }
++
++        // Mutates the given state without saving, so callers can bundle it into a single write
++        _pushNurseCall(state, roomId, type, message) {
+             const p = state.patients.find(p => p.room === String(roomId));
+             const patientName = p ? p.name : `Room ${roomId}`;
+ 
+@@ -584,7 +602,7 @@
+                 p.roomControls.domeLamp = 'amber_flash'; // Corridor dome lamp amber pulse
+             }
+ 
+-            this.addRelayLog(roomId, {
++            this._pushRelayLog(state, roomId, {
+                 direction: 'OUT',
+                 topic: `hospital/cardiology/${roomId}/nurse_call`,
+                 payload: { event: 'CALL_INITIATED', type, message, domeLamp: 'AMBER_PULSE', gpio32: 'TRIGGERED_LOW' },
+@@ -592,7 +610,6 @@
+                 isAlert: true
+             });
+ 
+-            this._saveState(state, 'NURSE_CALL_CREATED', { call });
+             return call;
+         }
+ 
+@@ -609,7 +626,7 @@
+                     p.roomControls.domeLamp = 'amber_steady';
+                 }
+ 
+-                this.addRelayLog(call.roomId, {
++                this._pushRelayLog(state, call.roomId, {
+                     direction: 'IN',
+                     topic: `hospital/cardiology/${call.roomId}/nurse_call/ack`,
+                     payload: { event: 'CALL_ACKNOWLEDGED', nurse: nurseName, domeLamp: 'AMBER_STEADY' },
+@@ -634,7 +651,7 @@
+                     p.roomControls.domeLamp = 'green_normal'; // Return to green steady
+                 }
+ 
+-                this.addRelayLog(roomId, {
++                this._pushRelayLog(state, roomId, {
+                     direction: 'OUT',
+                     topic: `hospital/cardiology/${roomId}/nurse_call/resolved`,
+                     payload: { event: 'CALL_RESOLVED', domeLamp: 'GREEN_NORMAL', gpio4: 'HIGH', gpio33: 'LOW' },
+@@ -716,7 +733,7 @@
+                 timestamp: new Date().toISOString()
+             };
+ 
+-            this.addRelayLog(roomId, {
++            this._pushRelayLog(state, roomId, {
+                 direction: 'OUT',
+                 topic: topics[channel],
+                 payload,
+@@ -739,20 +756,22 @@
+             const p = state.patients.find(p => p.room === String(roomId));
+             if (!p) return;
+ 
+-            const rc = p.roomControls || { bedIncline: 30 };
++            if (!p.roomControls) p.roomControls = { bedIncline: 30 };
++            const rc = p.roomControls;
+             const cur = rc.bedIncline || 0;
+             const clamped = Math.max(0, Math.min(60, targetAngle));
+ 
+             rc.bedIncline = clamped;
+-            this._saveState(state, 'ROOM_CONTROL_CHANGED', { roomId, controls: rc });
+ 
+             const topic = clamped >= cur ? 'hospital/cardiology/' + roomId + '/control/bed_up' : 'hospital/cardiology/' + roomId + '/control/bed_down';
+-            this.addRelayLog(roomId, {
++            this._pushRelayLog(state, roomId, {
+                 direction: 'OUT',
+                 topic,
+                 payload: { action: clamped >= cur ? 'INCLINE_UP' : 'INCLINE_DOWN', targetAngle: clamped, delta: Math.abs(clamped - cur) },
+                 time: new Date().toLocaleTimeString()
+             });
++
++            this._saveState(state, 'ROOM_CONTROL_CHANGED', { roomId, controls: rc });
+         }
+ 
+         // Emergency Kill Switch: Force all relays OFF instantly
+@@ -772,7 +791,7 @@
+                 emergencyStopped: true
+             };
+ 
+-            this.addRelayLog(roomId, {
++            this._pushRelayLog(state, roomId, {
+                 direction: 'OUT',
+                 topic: `hospital/cardiology/${roomId}/control/emergency_stop`,
+                 payload: { action: 'KILL_SWITCH_ACTIVE', allRelays: 'DE_ENERGIZED' },
+@@ -792,6 +811,12 @@
+ 
+         addRelayLog(roomId, logEntry) {
+             const state = this._getState();
++            this._pushRelayLog(state, roomId, logEntry);
++            this._saveState(state, 'RELAY_LOG_ADDED', { roomId, log: logEntry });
++        }
++
++        // Mutates the given state without saving, so callers can bundle it into a single write
++        _pushRelayLog(state, roomId, logEntry) {
+             if (!state.relayLogs) state.relayLogs = {};
+             if (!state.relayLogs[roomId]) state.relayLogs[roomId] = [];
+ 
+@@ -803,8 +828,6 @@
+             if (state.relayLogs[roomId].length > 50) {
+                 state.relayLogs[roomId].pop();
+             }
+-
+-            this._saveState(state, 'RELAY_LOG_ADDED', { roomId, log: logEntry });
+         }
+ 
+         // Doctor Orders
+@@ -871,12 +894,30 @@
+             state.familyMessages = [familyMsg, ...(state.familyMessages || [])];
+             
+             // Also create a nurse call so it pops up in nurse station
+-            this.addNurseCall(roomId, 'comfort', `Message from ${familyName}: "${text}"`);
++            this._pushNurseCall(state, roomId, 'comfort', `Message from ${familyName}: "${text}"`);
+             
+             this._saveState(state, 'FAMILY_MESSAGE_SENT', { familyMsg });
+             return familyMsg;
+         }
+ 
++        removeDoctorOrder(roomId, orderId) {
++            const state = this._getState();
++            const p = state.patients.find(p => p.room === String(roomId));
++            if (!p) return;
++
++            p.orders = (p.orders || []).filter(o => o.id !== orderId);
++            this._saveState(state, 'ORDER_REMOVED', { roomId, orderId });
++        }
++
++        setPatientRounded(roomId, rounded) {
++            const state = this._getState();
++            const p = state.patients.find(p => p.room === String(roomId));
++            if (p) {
++                p.rounded = Boolean(rounded);
++                this._saveState(state, 'ROUNDED_TOGGLED', { roomId, rounded: p.rounded });
++            }
++        }
++
+         // Toggle Rounded Status
+         togglePatientRounded(roomId) {
+             const state = this._getState();

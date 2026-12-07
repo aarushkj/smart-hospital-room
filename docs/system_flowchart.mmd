@@ -1,0 +1,57 @@
+flowchart TD
+  A([Power on bedside unit]) --> B[ESP32 boot<br/>init I2C on GPIO 21/22 + relays]
+  B --> C{WiFi connected?}
+  C -->|No| C1[Retry with backoff<br/>1 s, 2 s, 4 s, 8 s, 15 s cap]
+  C1 --> C2{30 failures?}
+  C2 -->|Yes| C3[ESP.restart]
+  C3 --> B
+  C2 -->|No| C
+  C -->|Yes| D{MQTT broker connected?}
+  D -->|No| C
+  D -->|Yes| E[Subscribe to control topics<br/>register LWT status topic]
+  E --> F[Read MAX30102 at 100 kHz<br/>heart rate + SpO2]
+  F --> G{Signal quality >= 50?}
+  G -->|No| G1[Flag reading unreliable<br/>finger off sensor]
+  G1 --> H
+  G -->|Yes| H[Read MLX90614 at 50 kHz<br/>body temperature]
+  H --> I[Build JSON payload]
+  I --> J[Publish to hospital/ward/room/bed/vitals<br/>QoS 1, every 1 s]
+  J -.->|next cycle| F
+  J --> K[FastAPI backend receives<br/>via Paho MQTT subscriber]
+  K --> L[Validate payload with Pydantic]
+  L --> M[(Store in SQLite / PostgreSQL)]
+  M --> N[Merge manual inputs from nurse<br/>BP, consciousness, O2 support]
+  N --> O[NEWS2 engine computes score]
+  O --> P{Aggregate NEWS2}
+  P -->|7 or more| P1[HIGH risk<br/>emergency critical-care alert]
+  P -->|5 to 6| P2[MEDIUM risk<br/>urgent doctor review]
+  P -->|any parameter = 3| P3[LOW-MEDIUM risk<br/>urgent ward review]
+  P -->|0 to 4| P4[LOW risk<br/>routine monitoring]
+  P1 --> Q
+  P2 --> Q
+  P3 --> Q
+  P4 --> Q{NEWS2 up by 3+<br/>in last 2 hours?}
+  Q -->|Yes| Q1[Rapid deterioration alert]
+  Q1 --> R
+  Q -->|No| R[Broadcast over WebSocket]
+  R --> S1[Patient bedside terminal]
+  R --> S2[Nurse command station]
+  R --> S3[Doctor rounds app]
+  R --> S4[Family portal<br/>plain-language status only]
+  S2 --> T{Critical alert?}
+  T -->|Yes| T1[Full-screen alert<br/>acknowledge / call doctor]
+  T -->|No| T2[Update room card + trend]
+  S1 -->|light, bed, nurse call| U[REST API publishes<br/>MQTT control command]
+  U --> V[ESP32 switches relay<br/>GPIO 25 / 26 / 27 / 14]
+  U -->|nurse call| S2
+
+  classDef high fill:#c0392b,stroke:#922b21,color:#fff
+  classDef med fill:#e67e22,stroke:#a04000,color:#fff
+  classDef lowmed fill:#f4d03f,stroke:#b7950b,color:#222
+  classDef low fill:#27ae60,stroke:#1e8449,color:#fff
+  classDef term fill:#1f4e79,stroke:#14324f,color:#fff
+  class P1,Q1,T1 high
+  class P2 med
+  class P3 lowmed
+  class P4 low
+  class A term
